@@ -1,7 +1,7 @@
 // Seleciona elementos do DOM
 const form = document.querySelector(".form");
 
-const dateInput = document.getElementById("date"); //pega os inputs do formulário
+const dateInput = document.getElementById("date");
 const clientInput = document.getElementById("client");
 const hoursList = document.getElementById("hours");
 
@@ -25,14 +25,42 @@ hoursList.addEventListener("click", (event) => {
   document.querySelectorAll(".hour-selected")
     .forEach((el) => el.classList.remove("hour-selected"));
 
-  // Marca o novo selecionado
   item.classList.add("hour-selected");
   selectedHour = item.getAttribute("value");
 });
 
-// ----------------------
-// FUNÇÃO PARA INSERIR NO PERÍODO CORRETO
-// ----------------------
+
+// Atualiza a disponibilidade pelos agendamentos
+function updateAvailableHours(date) {
+  const allHourButtons = document.querySelectorAll(".hour");
+
+  // Primeiro libera tudo
+  allHourButtons.forEach((btn) => {
+    btn.classList.add("hour-available");
+    btn.classList.remove("hour-unavailable");
+    btn.classList.remove("hour-selected");
+  });
+
+  // Buscar agendamentos da data escolhida
+  const occupied = schedules.filter((s) => s.date === date);
+
+  // Bloquear horários ocupados
+  occupied.forEach((s) => {
+    blockHour(s.time);
+  });
+
+  // Reset seleção
+  selectedHour = null;
+}
+
+
+// Atualiza horários sempre que a data for modificada
+dateInput.addEventListener("change", () => {
+  updateAvailableHours(dateInput.value);
+});
+
+
+// Inserir agendamento na lista
 function addToPeriod(schedule) {
   const li = document.createElement("li");
 
@@ -50,32 +78,31 @@ function addToPeriod(schedule) {
     periodNight.appendChild(li);
   }
 
-  // botão cancelar
+  // Remover um item da lista
   li.querySelector(".cancel-icon").onclick = () => {
     li.remove();
-    schedules = schedules.filter(s =>
-      !(s.date === schedule.date && s.time === schedule.time)
+
+    // remove do array
+    schedules = schedules.filter(
+      (s) => !(s.date === schedule.date && s.time === schedule.time)
     );
 
-    // liberar horário no grid
-    freeHour(schedule.time);
+    // atualiza apenas o dia atual
+    updateAvailableHours(dateInput.value);
   };
 }
 
-// ----------------------
-// FUNÇÃO PARA DESABILITAR HORÁRIO
-// ----------------------
+
+// Funções para bloquear e liberar horários
 function blockHour(time) {
   const hourBtn = document.querySelector(`[value="${time}"]`);
   if (hourBtn) {
     hourBtn.classList.remove("hour-available");
     hourBtn.classList.add("hour-unavailable");
+    hourBtn.classList.remove("hour-selected");
   }
 }
 
-// ----------------------
-// FUNÇÃO PARA LIBERAR HORÁRIO
-// ----------------------
 function freeHour(time) {
   const hourBtn = document.querySelector(`[value="${time}"]`);
   if (hourBtn) {
@@ -85,22 +112,19 @@ function freeHour(time) {
   }
 }
 
-// ----------------------
-// ENVIAR FORMULÁRIO
-// ----------------------
+
+// Evio do formulário
 form.onsubmit = (e) => {
   e.preventDefault();
 
   const date = dateInput.value;
   const client = clientInput.value.trim();
 
-  // -------- VALIDAÇÕES --------
   if (!date || !client || !selectedHour) {
     alert("Preencha todos os campos e selecione um horário!");
     return;
   }
 
-  // verificar se horário já foi agendado
   const conflict = schedules.find(
     (s) => s.date === date && s.time === selectedHour
   );
@@ -110,36 +134,23 @@ form.onsubmit = (e) => {
     return;
   }
 
-  // descobrir período
+  const hourNumber = Number(selectedHour.split(":")[0]);
   const period =
-    Number(selectedHour.split(":")[0]) <= 12
-      ? "morning"
-      : Number(selectedHour.split(":")[0]) <= 18
-      ? "afternoon"
-      : "night";
+    hourNumber <= 12 ? "morning" :
+    hourNumber <= 18 ? "afternoon" :
+    "night";
 
-  // criar objeto
-  const newSchedule = {
-    date,
-    client,
-    time: selectedHour,
-    period
-  };
-
+  const newSchedule = { date, client, time: selectedHour, period };
   schedules.push(newSchedule);
 
-  // bloquear o horário
-  blockHour(selectedHour);
-
-  // enviar para a lista lateral
   addToPeriod(newSchedule);
+
+  // Atualizar disponibilidade
+  updateAvailableHours(date);
 
   alert("Agendamento realizado com sucesso!");
 
-  // limpar seleção
   clientInput.value = "";
   selectedHour = null;
-  document
-    .querySelectorAll(".hour-selected")
-    .forEach((el) => el.classList.remove("hour-selected"));
 };
+
